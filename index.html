@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>供应商采集监控看板</title>
+<style>
+  :root{
+    --bg:#f4f6f8;
+    --surface:#ffffff;
+    --ink:#1a2332;
+    --muted:#5b6675;
+    --line:#e3e8ee;
+    --accent:#0f6b5f;
+    --accent-soft:#e4f0ed;
+    --accent-ink:#ffffff;
+    --ok:#1d7a4f;
+    --ok-soft:#e5f2ea;
+    --warn:#b97509;
+    --warn-soft:#faf1dd;
+    --bad:#c43d3d;
+    --bad-soft:#fbe7e7;
+    --font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font);
+    font-size:15px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    width:min(1440px,100%);
+    margin:0 auto;
+    padding:clamp(16px,3vw,36px);
+  }
+  header.top{
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px 20px;
+    align-items:center;
+    margin-bottom:22px;
+  }
+  header.top .toolbar{flex-basis:100%}
+  h1{
+    font-size:clamp(22px,3vw,30px);
+    line-height:1.25;
+    margin:0;
+    letter-spacing:-.01em;
+  }
+  .badge{
+    display:inline-block;
+    font-size:12px;
+    font-weight:600;
+    color:var(--warn);
+    background:var(--warn-soft);
+    border:1px solid #ecd9a8;
+    border-radius:999px;
+    padding:2px 10px;
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+  .toolbar{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px 10px;
+    padding:10px 14px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--surface);
+  }
+  .toolbar label{font-size:13px;color:var(--muted)}
+  .toolbar input[type=date]{
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:5px 8px;
+    font-size:13px;
+    font-family:inherit;
+    color:var(--ink);
+    background:var(--surface);
+  }
+  .btn{
+    border:1px solid var(--accent);
+    background:var(--accent);
+    color:var(--accent-ink);
+    padding:6px 16px;
+    border-radius:6px;
+    font-size:13px;
+    font-family:inherit;
+    cursor:pointer;
+  }
+  .btn.ghost{background:var(--surface);color:var(--accent)}
+  .toolbar-hint{font-size:12px;color:var(--muted)}
+  .toolbar-hint.bad{color:var(--bad)}
+  .tabs{
+    display:inline-flex;
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+    background:#f0f3f6;
+  }
+  .tab{
+    border:none;
+    background:transparent;
+    padding:6px 16px;
+    font-size:13px;
+    font-family:inherit;
+    color:var(--muted);
+    cursor:pointer;
+  }
+  .tab + .tab{border-left:1px solid var(--line)}
+  .tab.active{
+    background:var(--accent);
+    color:var(--accent-ink);
+    font-weight:600;
+  }
+
+  .grid-kpi{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px;
+    margin-bottom:22px;
+  }
+  .kpi{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:14px 16px;
+    min-width:0;
+  }
+  .kpi .label{
+    font-size:12.5px;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .kpi .value{
+    font-family:var(--mono);
+    font-size:clamp(20px,2.4vw,27px);
+    font-weight:700;
+    line-height:1.25;
+    margin-top:4px;
+    font-variant-numeric:tabular-nums;
+  }
+  .kpi .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi.ok .value{color:var(--ok)}
+  .kpi.warn .value{color:var(--warn)}
+  .kpi.bad .value{color:var(--bad)}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+  .dot.ok{background:var(--ok)}
+  .dot.warn{background:var(--warn)}
+  .dot.bad{background:var(--bad)}
+  .dot.accent{background:var(--accent)}
+
+  section{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:clamp(14px,2vw,22px);
+    margin-bottom:22px;
+    min-width:0;
+  }
+  h2{
+    font-size:17px;
+    margin:0 0 4px;
+    letter-spacing:-.005em;
+  }
+  .empty-row{color:var(--muted);text-align:center;padding:18px 0;font-size:13px}
+  .fig{
+    margin:0;
+    width:100%;
+  }
+  .fig svg{display:block;width:100%;height:auto;max-width:100%}
+  figcaption{
+    color:var(--muted);
+    font-size:12.5px;
+    margin-top:8px;
+  }
+  .legend{
+    display:flex;
+    gap:18px;
+    color:var(--muted);
+    font-size:12.5px;
+    margin-bottom:8px;
+    flex-wrap:wrap;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:16px;height:3px;border-radius:2px;display:inline-block}
+  .d1{background:var(--accent)}
+  .d2{background:var(--warn)}
+
+  details.day-detail{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+  details.day-detail summary{cursor:pointer;font-size:13px;color:var(--accent);font-weight:600}
+
+  .cols2{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(340px,1fr));
+    gap:22px;
+    align-items:start;
+  }
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
+  table{
+    border-collapse:collapse;
+    width:100%;
+    font-size:13.5px;
+    min-width:560px;
+  }
+  caption{
+    text-align:left;
+    font-size:15px;
+    font-weight:700;
+    color:var(--ink);
+    padding:12px 14px 10px;
+    caption-side:top;
+  }
+  th,td{
+    padding:9px 12px;
+    text-align:left;
+    border-bottom:1px solid var(--line);
+    white-space:nowrap;
+  }
+  thead th{
+    background:#f8fafb;
+    color:var(--muted);
+    font-weight:600;
+    font-size:12.5px;
+    position:sticky;
+    top:0;
+  }
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#f6f9f8}
+  .num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  .rate{text-align:right;font-variant-numeric:tabular-nums}
+  .bar{
+    display:inline-block;
+    width:78px;
+    height:6px;
+    border-radius:3px;
+    background:#edf0f3;
+    vertical-align:middle;
+    margin-left:6px;
+    overflow:hidden;
+  }
+  .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+  .bar i.ok{background:var(--ok)}
+  .bar i.warn{background:var(--warn)}
+  .bar i.bad{background:var(--bad)}
+  .pill{
+    display:inline-block;
+    font-size:12px;
+    font-weight:600;
+    border-radius:999px;
+    padding:1px 9px;
+    line-height:1.5;
+  }
+  .pill.ok{color:var(--ok);background:var(--ok-soft)}
+  .pill.warn{color:var(--warn);background:var(--warn-soft)}
+  .pill.bad{color:var(--bad);background:var(--bad-soft)}
+
+  footer{
+    color:var(--muted);
+    font-size:12.5px;
+    padding:6px 2px 18px;
+    line-height:1.7;
+  }
+  footer code{font-family:var(--mono);font-size:12px;background:#eef1f4;padding:1px 5px;border-radius:4px}
+
+  .loading{color:var(--muted);padding:16px 2px}
+  .error{
+    background:var(--bad-soft);
+    color:var(--bad);
+    border:1px solid #f0c9c9;
+    border-radius:8px;
+    padding:12px 14px;
+    font-size:13.5px;
+    margin-bottom:16px;
+  }
+  @media (max-width:640px){
+    .grid-kpi{grid-template-columns:repeat(2,1fr)}
+    th,td{padding:8px 10px}
+  }
+  @media print{
+    body{background:#fff}
+    .wrap{width:100%;padding:10px}
+    section,.kpi{box-shadow:none;break-inside:avoid}
+    header.top,.badge,.loading,.error{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    .grid-kpi{grid-template-columns:repeat(4,1fr)}
+    details.day-detail{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1>供应商采集监控看板</h1>
+    <div class="toolbar">
+      <label for="date-from">开始日期</label>
+      <input type="date" id="date-from">
+      <label for="date-to">结束日期</label>
+      <input type="date" id="date-to">
+      <div class="tabs" id="type-tabs">
+        <button type="button" class="tab active" data-type="">全部</button>
+        <button type="button" class="tab" data-type="KOC">KOC</button>
+        <button type="button" class="tab" data-type="帖子">帖子</button>
+        <button type="button" class="tab" data-type="口碑">口碑</button>
+      </div>
+      <button type="button" class="btn ghost" id="reset-btn">重置</button>
+      <span class="toolbar-hint" id="filter-hint"></span>
+    </div>
+  </header>
+
+  <main>
+    <div id="load-state" class="loading">正在载入数据…</div>
+    <div id="content" hidden>
+
+      <section aria-labelledby="kpi-title">
+        <h2 id="kpi-title">核心指标</h2>
+        <div class="grid-kpi" id="kpi-grid"></div>
+      </section>
+
+      <section aria-labelledby="trend-title">
+        <h2 id="trend-title">每日采集趋势</h2>
+        <div class="legend">
+          <span><i class="d1"></i>完成率</span>
+          <span><i class="d2"></i>及时率</span>
+        </div>
+        <figure class="fig">
+          <div id="trend-chart"></div>
+        </figure>
+        <details class="day-detail">
+          <summary>查看逐日明细</summary>
+          <div class="table-scroll">
+            <table>
+              <caption>逐日采集汇总</caption>
+              <thead>
+                <tr><th scope="col">采集日期</th><th scope="col" class="num">需采集量</th><th scope="col" class="num">已采集量</th><th scope="col" class="num">待采集量</th><th scope="col" class="num">完成率</th><th scope="col" class="num">及时率</th></tr>
+              </thead>
+              <tbody id="daily-body"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section aria-labelledby="dim-title">
+        <h2 id="dim-title">维度分析</h2>
+        <div class="table-scroll">
+          <table>
+            <caption>按采集平台</caption>
+            <thead>
+              <tr><th scope="col">平台</th><th scope="col" class="num">需采集量</th><th scope="col" class="num">已采集量</th><th scope="col" class="num">待采集量</th><th scope="col" class="num">完成率</th><th scope="col" class="num">及时率</th><th scope="col" class="num">平均逾期时</th></tr>
+            </thead>
+            <tbody id="platform-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="overdue-title">
+        <h2 id="overdue-title">逾期 TOP 明细</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th scope="col">采集日期</th><th scope="col">采集类型</th><th scope="col">平台</th><th scope="col" class="num">需采集量</th><th scope="col" class="num">已采集量</th><th scope="col" class="num">待采集量</th><th scope="col" class="num">完成率</th><th scope="col" class="num">及时率</th><th scope="col" class="num">逾期时效</th><th scope="col">最晚采集时间</th></tr>
+            </thead>
+            <tbody id="overdue-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  </div>
+
+<script>
+(function(){
+  "use strict";
+  // ===== 数据源：直接读取同目录下的 supplier_gather.json（结构：{meta, detail}）=====
+  var GATHER_DATA = null;
+
+  function fmt(n){
+    if (n === null || n === undefined || isNaN(n)) return "—";
+    return Number(n).toLocaleString("zh-CN");
+  }
+  function pct(n, digits){
+    digits = digits === undefined ? 0 : digits;
+    if (n === null || n === undefined || isNaN(n)) return "—";
+    return (Number(n) * 100).toFixed(digits) + "%";
+  }
+
+  function rateClass(rate){
+    if (rate >= 0.98) return "ok";
+    if (rate >= 0.9)  return "warn";
+    return "bad";
+  }
+  function rateBar(rate){
+    var v = Math.max(0, Math.min(100, Number(rate) * 100));
+    var cls = v >= 98 ? "ok" : (v >= 90 ? "warn" : "bad");
+    return '<span class="rate">' + pct(rate, 1) + '</span><span class="bar"><i class="'+cls+'" style="width:'+v.toFixed(1)+'%"></i></span>';
+  }
+  function overduePill(h){
+    if (h >= 24) return '<span class="pill bad">'+h.toFixed(1)+'h</span>';
+    if (h >= 8)  return '<span class="pill warn">'+h.toFixed(1)+'h</span>';
+    return '<span class="pill ok">'+h.toFixed(1)+'h</span>';
+  }
+
+  // ===== 聚合：detail 明细行 -> 各项指标（页面按所选日期区间动态重算）=====
+  var OVERDUE_TOP_N = 12;
+  function agg(rows){
+    var needed = 0, already = 0, tobe = 0, extra = 0, tsum = 0, osum = 0, ocnt = 0;
+    rows.forEach(function(r){
+      needed += r.needed; already += r.already; tobe += r.tobe; extra += r.extra;
+      tsum += (r.timely_rate || 0) * (r.already || 0);
+      if ((r.overdue_hours || 0) > 0) { osum += r.overdue_hours; ocnt++; }
+    });
+    return {
+      needed: needed, already: already, tobe: tobe, extra: extra,
+      complete_rate: needed > 0 ? already / needed : 0,
+      timely_rate: already > 0 ? tsum / already : 0,
+      avg_overdue_hours: ocnt > 0 ? Math.round(osum / ocnt * 10) / 10 : 0
+    };
+  }
+  function cr(r){ return r.needed > 0 ? r.already / r.needed : 0; }
+  function groupBy(rows, key){
+    var g = {};
+    rows.forEach(function(r){ var k = r[key]; (g[k] = g[k] || []).push(r); });
+    var out = Object.keys(g).map(function(k){ var a = agg(g[k]); a.name = k; return a; });
+    out.sort(function(a, b){ return b.needed - a.needed; });
+    return out;
+  }
+  function dailyAgg(rows){
+    var g = {};
+    rows.forEach(function(r){ (g[r.date] = g[r.date] || []).push(r); });
+    return Object.keys(g).sort().map(function(dt){ var a = agg(g[dt]); a.date = dt; return a; });
+  }
+  function overdueTop(rows){
+    return rows.filter(function(r){ return (r.overdue_hours || 0) > 0; })
+      .sort(function(a, b){ return b.overdue_hours - a.overdue_hours || cr(a) - cr(b); })
+      .slice(0, OVERDUE_TOP_N);
+  }
+  function emptyRow(cols, msg){
+    return '<tr><td colspan="'+cols+'" class="empty-row">'+msg+'</td></tr>';
+  }
+
+  function renderKpi(k){
+    var cards = [
+      {label:'已采集量', value: fmt(k.already), dot:'accent'},
+      {label:'额外采集量', value: fmt(k.extra), dot:'accent'},
+      {label:'完成率', value: pct(k.complete_rate, 1), cls: rateClass(k.complete_rate), dot: rateClass(k.complete_rate)},
+      {label:'及时率', value: pct(k.timely_rate, 1), cls: rateClass(k.timely_rate), dot: rateClass(k.timely_rate)},
+      {label:'平均逾期时效', value: k.avg_overdue_hours + ' h', cls: k.avg_overdue_hours >= 24 ? 'bad' : (k.avg_overdue_hours > 0 ? 'warn':'ok'), dot:'warn'}
+    ];
+    var html = "";
+    cards.forEach(function(c){
+      html += '<div class="kpi '+(c.cls||'')+'"><div class="label"><span class="dot '+(c.dot||'accent')+'"></span>'+c.label+'</div><div class="value">'+c.value+'</div></div>';
+    });
+    document.getElementById("kpi-grid").innerHTML = html;
+  }
+
+  function renderTrend(days, from, to){
+    if (!days.length) {
+      document.getElementById("trend-chart").innerHTML = '<p class="empty-row">所选区间无数据</p>';
+      document.getElementById("daily-body").innerHTML = emptyRow(6, "所选区间无数据");
+      return;
+    }
+    var W = 900, H = 250, padL = 46, padR = 14, padT = 14, padB = 34;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    var cMax = Math.max.apply(null, days.map(function(x){ return Math.max(x.complete_rate, x.timely_rate); }));
+    var yMax = Math.max(1, Math.ceil(cMax * 10) / 10);
+    yMax = Math.min(1, yMax);
+    function x(i){ return padL + (days.length <= 1 ? iw/2 : i * iw / (days.length - 1)); }
+    function y(v){ return padT + ih * (1 - v / yMax); }
+    function line(key){
+      var pts = days.map(function(day,i){ return x(i).toFixed(1) + "," + y(day[key]).toFixed(1); });
+      return '<polyline fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts.join(" ") + '"/>';
+    }
+    var grid = "";
+    for (var g = 0; g <= 4; g++){
+      var gy = padT + ih * g / 4;
+      var val = yMax * (1 - g / 4);
+      grid += '<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="#e6eaef" stroke-width="1"/>';
+      grid += '<text x="'+(padL-8)+'" y="'+(gy+4)+'" text-anchor="end" font-size="11" fill="#8a94a3">' + pct(val,0) + '</text>';
+    }
+    var xticks = days.map(function(dd,i){
+      if (days.length <= 6 || i % Math.ceil(days.length/6) === 0 || i === days.length-1){
+        return '<text x="'+x(i)+'" y="'+(H-12)+'" text-anchor="middle" font-size="11" fill="#8a94a3">'+dd.date.slice(5)+'</text>';
+      }
+      return "";
+    }).join("");
+    var dots = days.map(function(dd,i){
+      return '<circle cx="'+x(i)+'" cy="'+y(dd.complete_rate)+'" r="3" fill="#0f6b5f"><title>'+dd.date+' 完成率 '+pct(dd.complete_rate,1)+'</title></circle>' +
+             '<circle cx="'+x(i)+'" cy="'+y(dd.timely_rate)+'" r="3" fill="#b97509"><title>'+dd.date+' 及时率 '+pct(dd.timely_rate,1)+'</title></circle>';
+    }).join("");
+    document.getElementById("trend-chart").innerHTML =
+      '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="每日完成率与及时率折线图" xmlns="http://www.w3.org/2000/svg">' +
+        '<title>每日完成率与及时率折线图</title>' +
+        '<desc>展示每日完成率与及时率的趋势，坐标从 0% 到 '+pct(yMax,0)+'。</desc>' +
+        grid +
+        '<g stroke="#0f6b5f">' + line("complete_rate") + '</g>' +
+        '<g stroke="#b97509">' + line("timely_rate") + '</g>' +
+        dots +
+        xticks +
+      '</svg>';
+    var dailyHtml = "";
+    days.forEach(function(x){
+      dailyHtml += '<tr><td>'+x.date+'</td><td class="num">'+fmt(x.needed)+'</td><td class="num">'+fmt(x.already)+'</td><td class="num">'+fmt(x.tobe)+'</td><td class="num">'+rateBar(x.complete_rate)+'</td><td class="num">'+rateBar(x.timely_rate)+'</td></tr>';
+    });
+    document.getElementById("daily-body").innerHTML = dailyHtml;
+  }
+
+  function renderDims(byPlatform){
+    var html = "";
+    if (!byPlatform.length) { html += emptyRow(7, "所选区间无数据"); }
+    byPlatform.forEach(function(x){
+      html += '<tr><td><b>'+x.name+'</b></td><td class="num">'+fmt(x.needed)+'</td><td class="num">'+fmt(x.already)+'</td><td class="num">'+fmt(x.tobe)+'</td><td class="num">'+rateBar(x.complete_rate)+'</td><td class="num">'+rateBar(x.timely_rate)+'</td><td class="num">'+fmt(x.avg_overdue_hours)+'h</td></tr>';
+    });
+    document.getElementById("platform-body").innerHTML = html;
+  }
+
+  function renderOverdue(top){
+    var html = "";
+    if (!top.length) { html += emptyRow(10, "所选区间无逾期记录"); }
+    top.forEach(function(x){
+      html += '<tr><td>'+x.date+'</td><td>'+x.type+'</td><td>'+x.platform+'</td><td class="num">'+fmt(x.needed)+'</td><td class="num">'+fmt(x.already)+'</td><td class="num">'+fmt(Math.max(0, x.needed - x.already))+'</td><td class="num">'+rateBar(cr(x))+'</td><td class="num">'+rateBar(x.timely_rate)+'</td><td class="num">'+overduePill(x.overdue_hours)+'</td><td>'+x.latest_collect_time+'</td></tr>';
+    });
+    document.getElementById("overdue-body").innerHTML = html;
+  }
+
+  // ===== 日期区间筛选 + 整体渲染 =====
+  var ALL_DETAIL = [];
+  var TYPE_FILTER = "";   // 采集类型筛选：空串 = 全部
+
+  function currentRange(){
+    var f = document.getElementById("date-from").value;
+    var t = document.getElementById("date-to").value;
+    return ALL_DETAIL.filter(function(r){
+      if ((!f || r.date >= f) && (!t || r.date <= t)) {
+        return TYPE_FILTER ? r.type === TYPE_FILTER : true;
+      }
+      return false;
+    });
+  }
+
+  function renderAll(){
+    var hint = document.getElementById("filter-hint");
+    var f = document.getElementById("date-from").value;
+    var t = document.getElementById("date-to").value;
+    if (f && t && f > t) {
+      hint.textContent = "开始日期不能晚于结束日期";
+      hint.className = "toolbar-hint bad";
+      return;
+    }
+    hint.className = "toolbar-hint";
+    var rows = currentRange();
+    var scope = "所选区间" + (TYPE_FILTER ? " · " + TYPE_FILTER : "");
+    hint.textContent = rows.length ? (scope + " 共 " + rows.length + " 条明细") : (scope + " 无数据");
+    renderKpi(agg(rows));
+    var days = dailyAgg(rows);
+    renderTrend(days, days.length ? days[0].date : f, days.length ? days[days.length - 1].date : t);
+    renderDims(groupBy(rows, "platform"));
+    renderOverdue(overdueTop(rows));
+  }
+
+  function initFilter(meta){
+    var from = document.getElementById("date-from");
+    var to = document.getElementById("date-to");
+    from.min = meta.date_from; from.max = meta.date_to;
+    to.min = meta.date_from; to.max = meta.date_to;
+    from.value = meta.date_from; to.value = meta.date_to;
+    from.addEventListener("change", renderAll);
+    to.addEventListener("change", renderAll);
+    var tabs = document.querySelectorAll("#type-tabs .tab");
+    function setTab(activeBtn){
+      Array.prototype.forEach.call(tabs, function(b){
+        b.className = "tab" + (b === activeBtn ? " active" : "");
+      });
+    }
+    Array.prototype.forEach.call(tabs, function(btn){
+      btn.addEventListener("click", function(){
+        TYPE_FILTER = btn.getAttribute("data-type");
+        setTab(btn);
+        renderAll();
+      });
+    });
+    document.getElementById("reset-btn").addEventListener("click", function(){
+      from.value = meta.date_from;
+      to.value = meta.date_to;
+      TYPE_FILTER = "";
+      setTab(tabs[0]);
+      renderAll();
+    });
+  }
+
+  function renderBoard(){
+    if (!GATHER_DATA || !Array.isArray(GATHER_DATA.detail) || !GATHER_DATA.detail.length) { return; }
+    ALL_DETAIL = GATHER_DATA.detail;
+    document.getElementById("load-state").hidden = true;
+    document.getElementById("content").hidden = false;
+    if (!window.__gatherInited) {
+      initFilter(GATHER_DATA.meta);
+      window.__gatherInited = true;
+    }
+    renderAll();
+  }
+
+  // 把接口返回的 JSON 对象赋给 GATHER_DATA 即自动渲染
+  Object.defineProperty(window, "GATHER_DATA", {
+    get: function(){ return GATHER_DATA; },
+    set: function(v){ GATHER_DATA = v; renderBoard(); }
+  });
+
+  // 读取同目录下的数据文件
+  fetch("./supplier_gather.json")
+    .then(function(r){
+      if (!r.ok) { throw new Error("HTTP " + r.status); }
+      return r.json();
+    })
+    .then(function(data){ window.GATHER_DATA = data; })
+    .catch(function(e){
+      var ls = document.getElementById("load-state");
+      ls.className = "error";
+      ls.textContent = "数据加载失败：" + e.message;
+    });
+})();
+</script>
+</body>
+</html>
